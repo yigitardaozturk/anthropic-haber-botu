@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>anthropicnews gönderi şablonu</title>
+<style>
+  @font-face {
+    font-family: "Haber Baslik";
+    src: url("fonts/InterDisplay-Bold.otf") format("opentype");
+    font-weight: 700;
+  }
+  @font-face {
+    font-family: "Haber Metin";
+    src: url("fonts/Inter-Medium.otf") format("opentype");
+    font-weight: 500;
+  }
+
+  :root {
+    --mavi: #0037C8;
+    --beyaz: #FFFFFF;
+    --acik-mavi: #CFDBFF;
+    --soluk-mavi: #9DB5F5;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #222; }
+
+  /* Instagram dikey gönderi ölçüsü: 1080 x 1350 */
+  .post {
+    position: relative;
+    width: 1080px;
+    height: 1350px;
+    padding: 84px 84px 72px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--mavi);
+    color: var(--beyaz);
+    font-family: "Haber Metin", "Inter", Arial, sans-serif;
+  }
+
+  /* Logodaki ters eğik çizgiyi anımsatan büyük fon şekli */
+  .egik {
+    position: absolute;
+    top: -40px;
+    right: -120px;
+    width: 520px;
+    height: 1430px;
+    z-index: 0;
+  }
+
+  .logo, .ana, .alt { position: relative; z-index: 1; }
+
+  .logo img { display: block; width: 420px; height: auto; }
+
+  .ana {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding: 40px 0;
+  }
+
+  .baslik {
+    font-family: "Haber Baslik", "Inter", Arial, sans-serif;
+    font-weight: 700;
+    font-size: 96px;
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+    overflow-wrap: break-word;
+    hyphens: manual;
+    flex-shrink: 0;
+  }
+
+  .aciklama {
+    margin-top: 44px;
+    max-width: 840px;
+    font-size: 36px;
+    line-height: 1.4;
+    color: var(--acik-mavi);
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 5;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+
+  .alt {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    gap: 32px;
+    padding-top: 32px;
+    border-top: 2px solid rgba(255, 255, 255, 0.35);
+  }
+
+  .alt .tarih { font-family: "Haber Baslik", "Inter", Arial, sans-serif; font-size: 30px; }
+  .alt .kaynak { margin-top: 8px; font-size: 26px; color: var(--acik-mavi); }
+  .alt .not { margin-top: 6px; font-size: 21px; color: var(--soluk-mavi); }
+  .alt .hesap { font-family: "Haber Baslik", "Inter", Arial, sans-serif; font-size: 32px; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<div class="post" id="post">
+  <svg class="egik" viewBox="0 0 520 1430" aria-hidden="true">
+    <polygon points="0,0 190,0 520,1430 330,1430" fill="#ffffff" fill-opacity="0.07"/>
+  </svg>
+
+  <div class="logo"><img src="logo.png" alt="Anthropic news"></div>
+
+  <div class="ana">
+    <h1 class="baslik" id="baslik">Anthropic announces an example news headline that can run over several lines</h1>
+    <p class="aciklama" id="aciklama">This is a sample description. The real text will come from the official Anthropic news page and is shortened automatically if it is too long for the card.</p>
+  </div>
+
+  <div class="alt">
+    <div>
+      <div class="tarih" id="tarih">9 Aralık 2026</div>
+      <div class="kaynak">Kaynak: anthropic.com/news</div>
+      <div class="not">Bağımsız haber sayfası, Anthropic ile bağlantılı değildir.</div>
+    </div>
+    <div class="hesap">@anthropicnews</div>
+  </div>
+</div>
+
+<script>
+  // Metinleri doldurur ve uzun başlığı kutuya sığacak şekilde küçültür.
+  // Adres çubuğundan da deneme yapılabilir:
+  //   post.html?baslik=...&aciklama=...&tarih=...
+  function doldur(veri) {
+    if (veri.baslik) document.getElementById("baslik").textContent = veri.baslik;
+    if (veri.aciklama) document.getElementById("aciklama").textContent = veri.aciklama;
+    if (veri.tarih) document.getElementById("tarih").textContent = veri.tarih;
+    return sigdir();
+  }
+
+  function sigdir() {
+    return document.fonts.ready.then(function () {
+      var ana = document.querySelector(".ana");
+      var baslik = document.getElementById("baslik");
+      var aciklama = document.getElementById("aciklama");
+      var enFazla = ana.clientHeight - 80 - aciklama.offsetHeight - 44;
+      var boyut = 96;
+      baslik.style.fontSize = boyut + "px";
+      while (baslik.offsetHeight > enFazla && boyut > 52) {
+        boyut -= 2;
+        baslik.style.fontSize = boyut + "px";
+      }
+      window.__hazir = true;
+    });
+  }
+
+  var p = new URLSearchParams(location.search);
+  doldur({
+    baslik: p.get("baslik"),
+    aciklama: p.get("aciklama"),
+    tarih: p.get("tarih")
+  });
+</script>
+</body>
+</html>
