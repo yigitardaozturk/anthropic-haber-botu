@@ -1,0 +1,50 @@
+name: Haber kontrol
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+    inputs:
+      deneme:
+        description: "Deneme için evet yaz (en yeni haberin resmini üretir, kayıt listesine dokunmaz)"
+        default: "hayir"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: haber-kontrol
+  cancel-in-progress: false
+
+jobs:
+  kontrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Depoyu indir
+        uses: actions/checkout@v4
+
+      - name: Python kur
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Gerekli paketleri kur
+        run: pip install -r bot/requirements.txt
+
+      - name: Haberleri kontrol et
+        env:
+          DENEME: ${{ github.event.inputs.deneme }}
+        run: python bot/haber_bot.py
+
+      - name: Değişiklikleri kaydet
+        run: |
+          git config user.name "haber-botu"
+          git config user.email "haber-botu@users.noreply.github.com"
+          git add data gorseller
+          if git diff --cached --quiet; then
+            echo "Kaydedilecek değişiklik yok."
+          else
+            git commit -m "Haber durumu güncellendi"
+            git push
+          fi
