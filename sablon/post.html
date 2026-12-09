@@ -130,8 +130,13 @@
   // Adres çubuğundan da deneme yapılabilir:
   //   post.html?baslik=...&aciklama=...&tarih=...
   function doldur(veri) {
+    var aciklama = document.getElementById("aciklama");
     if (veri.baslik) document.getElementById("baslik").textContent = veri.baslik;
-    if (veri.aciklama) document.getElementById("aciklama").textContent = veri.aciklama;
+    // Açıklama boş metin olarak gelirse (haberin açıklaması yoksa) kutu gizlenir.
+    if (veri.aciklama !== null && veri.aciklama !== undefined) {
+      aciklama.textContent = veri.aciklama;
+      aciklama.style.display = veri.aciklama ? "" : "none";
+    }
     if (veri.tarih) document.getElementById("tarih").textContent = veri.tarih;
     return sigdir();
   }
@@ -141,7 +146,8 @@
       var ana = document.querySelector(".ana");
       var baslik = document.getElementById("baslik");
       var aciklama = document.getElementById("aciklama");
-      var enFazla = ana.clientHeight - 80 - aciklama.offsetHeight - 44;
+      var aciklamaYeri = aciklama.style.display === "none" ? 0 : aciklama.offsetHeight + 44;
+      var enFazla = ana.clientHeight - 80 - aciklamaYeri;
       var boyut = 96;
       baslik.style.fontSize = boyut + "px";
       while (baslik.offsetHeight > enFazla && boyut > 52) {
