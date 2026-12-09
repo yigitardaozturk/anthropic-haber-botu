@@ -33,6 +33,7 @@ ADRES = SITE + "/news"
 DURUM_DOSYASI = KOK / "data" / "paylasilan.json"
 AY_DOSYASI = KOK / "data" / "son_ay.txt"
 GORSEL_KLASORU = KOK / "gorseller"
+TANI_KLASORU = KOK / "data" / "tani"
 SABLON = KOK / "sablon" / "post.html"
 
 # Bir kontrolde en fazla kaç yeni haber işlensin (sayfa yapısı bozulursa binlerce gönderi çıkmasın).
@@ -125,6 +126,81 @@ def haberleri_ayikla(html_metni):
     return haberler
 
 
+def tarayici_ile_indir():
+    """Sayfayı gerçek bir tarayıcıyla açar (sayfa haberleri sonradan yüklüyorsa bu gerekir)."""
+    from playwright.sync_api import sync_playwright
+
+    with sync_playwright() as p:
+        try:
+            tarayici = p.chromium.launch()
+        except Exception:
+            tarayici_kur()
+            tarayici = p.chromium.launch()
+        sayfa = tarayici.new_page(viewport={"width": 1280, "height": 1600})
+        sayfa.goto(ADRES, wait_until="networkidle", timeout=60000)
+        try:
+            sayfa.wait_for_selector("h3 a", timeout=15000)
+        except Exception:
+            pass
+        html_metni = sayfa.content()
+        tarayici.close()
+    return html_metni
+
+
+def tani_yaz(kaynaklar):
+    """Haberler okunamazsa, sayfanın yapısını anlamak için data/tani klasörüne not yazar."""
+    TANI_KLASORU.mkdir(parents=True, exist_ok=True)
+    satirlar = []
+    for ad, metin in kaynaklar.items():
+        if not metin:
+            satirlar.append(f"[{ad}] boş veya alınamadı")
+            continue
+        soup = BeautifulSoup(metin, "html.parser")
+        h3ler = soup.find_all("h3")
+        baglantili = [h for h in h3ler if h.find("a", href=True)]
+        tarih_sayisi = len(TARIH_DESENI.findall(soup.get_text(" ")))
+        sayfa_basligi = soup.title.get_text(strip=True) if soup.title else None
+        satirlar.append(
+            f"[{ad}] uzunluk={len(metin)} sayfa_basligi={sayfa_basligi!r} h3={len(h3ler)} "
+            f"baglantili_h3={len(baglantili)} tarih_sayisi={tarih_sayisi} "
+            f"next_data={'__NEXT_DATA__' in metin}"
+        )
+        satirlar.append(f"[{ad}] sayfa_metni_ilk_400: " + temizle(soup.get_text(" "))[:400])
+        for sira, baslik in enumerate(baglantili[:3], start=1):
+            kutu = baslik
+            for _ in range(3):
+                if kutu.parent is not None:
+                    kutu = kutu.parent
+            satirlar.append(f"[{ad}] ornek{sira} (h3 ve 3 üst kutusu):\n" + kutu.prettify()[:3000])
+        (TANI_KLASORU / f"{ad}_sayfa.html").write_text(metin[:400000], encoding="utf-8")
+    (TANI_KLASORU / "ozet.txt").write_text("\n".join(satirlar) + "\n", encoding="utf-8")
+
+
+def haberleri_oku():
+    ham = sayfayi_indir()
+    haberler = haberleri_ayikla(ham)
+    if len(haberler) >= EN_AZ_HABER:
+        return haberler
+
+    print(f"Düz indirmede {len(haberler)} haber bulundu, tarayıcıyla deneniyor...")
+    try:
+        tarayici_html = tarayici_ile_indir()
+    except Exception as hata:
+        print("Tarayıcıyla indirme başarısız:", hata)
+        tarayici_html = ""
+    haberler = haberleri_ayikla(tarayici_html) if tarayici_html else []
+    if len(haberler) >= EN_AZ_HABER:
+        print("Haberler tarayıcıyla okundu.")
+        return haberler
+
+    tani_yaz({"ham": ham, "tarayici": tarayici_html})
+    raise SystemExit(
+        f"HATA: Sayfadan yalnızca {len(haberler)} haber okunabildi. "
+        "Sayfa yapısı değişmiş olabilir, bot güvenlik için durduruldu. "
+        "Sayfa yapısının notu data/tani klasörüne yazıldı."
+    )
+
+
 def turkce_tarih(tarih):
     yil, ay, gun = tarih
     return f"{gun} {AYLAR_TR[ay - 1]} {yil}"
@@ -188,12 +264,7 @@ def ay_damgasi_yaz():
 def main():
     deneme = os.environ.get("DENEME", "hayir").strip().lower() == "evet"
 
-    haberler = haberleri_ayikla(sayfayi_indir())
-    if len(haberler) < EN_AZ_HABER:
-        raise SystemExit(
-            f"HATA: Sayfadan yalnızca {len(haberler)} haber okunabildi. "
-            "Sayfa yapısı değişmiş olabilir, bot güvenlik için durduruldu."
-        )
+    haberler = haberleri_oku()
     print(f"Sayfadan {len(haberler)} haber okundu.")
 
     if deneme:
